@@ -51,6 +51,7 @@ if (-not $Tamanho) {
 }
 
 if ($Tamanho -eq 'Restaurar') {
+    if (-not (Test-Path $chave)) { New-Item -Path $chave -Force | Out-Null }
     foreach ($p in $papeis.Keys) { New-ItemProperty -Path $chave -Name $p -Value '' -PropertyType ExpandString -Force | Out-Null }
     Set-ItemProperty -Path $chave -Name '(default)' -Value ''
     New-ItemProperty -Path $chave -Name 'Scheme Source' -Value 0 -PropertyType DWord -Force | Out-Null
@@ -73,12 +74,21 @@ foreach ($t in $tamanhos) {
     }
 }
 
+# garante que as chaves existem (em perfis novos a lista de esquemas ainda nao foi criada)
+foreach ($k in @($chave, "$chave\Schemes")) {
+    if (-not (Test-Path $k)) { New-Item -Path $k -Force | Out-Null }
+}
+
 # registra os quatro esquemas (aparecem em Propriedades do Mouse > Ponteiros)
 foreach ($t in $tamanhos) {
     $dst = Join-Path $destBase $t
     if (Test-Path $dst) {
         $lista = ($papeis.Values | ForEach-Object { Join-Path $dst $_ }) -join ','
-        New-ItemProperty -Path "$chave\Schemes" -Name "Noir Compacto ($t)" -Value $lista -PropertyType ExpandString -Force | Out-Null
+        try {
+            New-ItemProperty -Path "$chave\Schemes" -Name "Noir Compacto ($t)" -Value $lista -PropertyType ExpandString -Force | Out-Null
+        } catch {
+            Write-Host "  Aviso: nao foi possivel registrar o esquema Noir Compacto ($t) na lista do Windows. Os cursores serao ativados mesmo assim." -ForegroundColor Yellow
+        }
     }
 }
 
