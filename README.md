@@ -1,12 +1,18 @@
 # Noir Compacto
 
-Conjunto de cursores para Windows 10 e 11: preto com brilho, contorno prateado e detalhes em ciano, violeta e vermelho. São 17 ponteiros, com os de carregamento animados, em quatro tamanhos.
+Conjunto de cursores para Windows 10 e 11 em **duas cores**, **Preto** (com contorno prateado) e **Branco** (com contorno escuro), com detalhes em ciano, violeta e vermelho. São 17 ponteiros, com os de carregamento animados, em quatro tamanhos.
 
-![Prévia dos cursores](docs/preview.png)
+**Preto**
+
+![Prévia dos cursores pretos](docs/preview-preto.png)
+
+**Branco**
+
+![Prévia dos cursores brancos](docs/preview-branco.png)
 
 ## Tamanhos
 
-Cada pasta tem o conjunto completo. Abaixo, como eles aparecem na escala de 100% do Windows (ampliado 3x para facilitar a visualização):
+As pastas `Preto` e `Branco` têm, cada uma, os quatro tamanhos com o conjunto completo. Abaixo, como eles aparecem na escala de 100% do Windows (ampliado 3x para facilitar a visualização):
 
 ![Comparação de tamanhos](docs/tamanhos.png)
 
@@ -26,27 +32,31 @@ Cada arquivo traz versões de 32 a 128 px, então o cursor continua nítido em q
 3. **Extraia** o ZIP para uma pasta qualquer, por exemplo `Downloads\noircursor`.
 4. Dentro da pasta extraída, dê **dois cliques em `Instalar.bat`**.
    - Se aparecer a tela azul do **SmartScreen** ("O Windows protegeu o computador"), clique em **Mais informações** → **Executar assim mesmo**.
-5. Na janela que abrir, digite o número do tamanho e aperte **Enter**:
+5. Na janela que abrir, escolha a **cor** e depois o **tamanho**, digitando o número e apertando **Enter**:
 
+   ```
+   1) Preto
+   2) Branco
+   3) Restaurar os cursores padrão do Windows
+   ```
    ```
    1) Small    (bem pequeno)
    2) Regular  (tamanho padrão do Windows)
    3) Medium
    4) High     (maior)
-   5) Restaurar os cursores padrão do Windows
    ```
 
 6. Pronto: o cursor troca na hora, sem reiniciar.
 
 Depois de instalado, você pode apagar a pasta extraída. O instalador copia os cursores para `%LOCALAPPDATA%\Noir Compacto`.
 
-### Trocar de tamanho
+### Trocar de cor ou tamanho
 
-Rode o `Instalar.bat` de novo e escolha outro número. Outra opção é ir em **Configurações → Bluetooth e dispositivos → Mouse → Configurações adicionais do mouse → aba Ponteiros**, escolher **Noir Compacto (Small/Regular/Medium/High)** em **Esquema** e clicar em **Aplicar**.
+Rode o `Instalar.bat` de novo e escolha outra opção. Outra forma é ir em **Configurações → Bluetooth e dispositivos → Mouse → Configurações adicionais do mouse → aba Ponteiros**, escolher **Noir Compacto (…)** ou **Noir Compacto Branco (…)** em **Esquema** e clicar em **Aplicar**. O instalador registra as oito combinações de uma vez.
 
 ### Voltar ao cursor padrão
 
-Rode o `Instalar.bat` e escolha a opção **5**.
+Rode o `Instalar.bat` e escolha a opção **3** no primeiro menu.
 
 ### Dica
 
@@ -54,9 +64,9 @@ Deixe o controle **Tamanho do ponteiro** do Windows (em Configurações → Aces
 
 ## Instalação alternativa (pelo arquivo .inf)
 
-1. Entre na pasta do tamanho que quiser, por exemplo `Small`.
+1. Entre na pasta da cor e do tamanho que quiser, por exemplo `Preto\Small` ou `Branco\Small`.
 2. Clique com o botão direito em `install.inf` → **Mostrar mais opções** → **Instalar** e confirme o pedido de administrador.
-3. Abra **Propriedades do Mouse → Ponteiros**, escolha **Noir Compacto (…)** em **Esquema** e clique em **Aplicar**.
+3. Abra **Propriedades do Mouse → Ponteiros**, escolha **Noir Compacto (…)** ou **Noir Compacto Branco (…)** em **Esquema** e clique em **Aplicar**.
 
 Algumas versões recentes do Windows 11 não oferecem mais essa opção ou falham sem aviso. Se isso acontecer, use o `Instalar.bat`.
 
@@ -65,8 +75,8 @@ Algumas versões recentes do Windows 11 não oferecem mais essa opção ou falha
 O `Instalar.bat` só chama o `instalar.ps1`, que você pode abrir para conferir. Ele:
 
 - copia os arquivos `.cur` e `.ani` para `%LOCALAPPDATA%\Noir Compacto`;
-- registra os quatro esquemas em `HKEY_CURRENT_USER\Control Panel\Cursors\Schemes`;
-- ativa o tamanho escolhido em `HKEY_CURRENT_USER\Control Panel\Cursors` e avisa o Windows para recarregar os cursores.
+- registra os oito esquemas (2 cores × 4 tamanhos) em `HKEY_CURRENT_USER\Control Panel\Cursors\Schemes`;
+- ativa a cor e o tamanho escolhidos em `HKEY_CURRENT_USER\Control Panel\Cursors` e avisa o Windows para recarregar os cursores.
 
 Ele não precisa de administrador e só mexe nas configurações de cursor da sua conta.
 
@@ -98,16 +108,17 @@ Os cursores são desenhados em código (Python + Pillow + NumPy + SciPy). Os scr
 
 ```bash
 cd src
-python build.py      # gera as pastas Small, Regular, Medium e High em out/
-python preview.py    # gera a imagem de prévia
+python build.py           # gera as duas cores em ../Preto e ../Branco
+python build.py branco    # só uma cor
+python build.py --inf     # só reescreve os install.inf
 ```
 
-Para mudar os tamanhos, edite `VARIANTS` em `cursors.py`. As cores ficam nas constantes do topo do mesmo arquivo.
+Para mudar os tamanhos, edite `VARIANTS` em `cursors.py`. As paletas ficam em `THEMES`, no topo do mesmo arquivo. Dá para criar uma cor nova adicionando uma entrada ali e em `build.py`.
 
 ---
 
 ## English
 
-**Noir Compacto** is a glossy black cursor set for Windows 10/11 with silver outlines and cyan/violet/red accents: 17 pointers in four sizes (Small, Regular, Medium, High), with animated busy cursors.
+**Noir Compacto** is a glossy cursor set for Windows 10/11 in two colors, black (silver outline) and white (dark outline), with cyan/violet/red accents: 17 pointers in four sizes (Small, Regular, Medium, High), with animated busy cursors.
 
-**Install:** download the ZIP (Code → Download ZIP), right-click it → Properties → tick *Unblock*, extract it, double-click `Instalar.bat` and type the number of the size you want. To go back to the Windows default cursors, run it again and pick option 5. No admin rights are needed. It only changes the cursor settings of your own user account.
+**Install:** download the ZIP (Code → Download ZIP), right-click it → Properties → tick *Unblock*, extract it, double-click `Instalar.bat`, pick the color and then the size. To go back to the Windows default cursors, run it again and pick option 3. No admin rights are needed. It only changes the cursor settings of your own user account.

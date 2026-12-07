@@ -10,9 +10,22 @@ SS = 8                     # supersampling
 SIZES = [32, 48, 64, 96, 128]
 VARIANTS = {'Small': 0.55, 'Regular': 0.70, 'Medium': 0.85, 'High': 1.0}
 
-FILL_TOP = np.array([58, 58, 64], np.float32)
-FILL_BOT = np.array([6, 6, 8], np.float32)
-EDGE = np.array([200, 202, 208], np.float32)
+# palettes: 'preto' (original) and 'branco'. GLYPH = details drawn on top of the body,
+# BACK = the halo behind badges ('?', person, no-sign), TRACK = idle part of the spinner ring.
+THEMES = {
+    'preto':  dict(top=[58, 58, 64], bot=[6, 6, 8], edge=[200, 202, 208], gloss=[120, 122, 130], glyph=[225, 228, 235],
+                   back=[0, 0, 0], track=[40, 44, 60], ringback=[0, 0, 0], dot=[245, 248, 255], band=[150, 152, 160],
+                   tip=[215, 218, 225], crease=[90, 92, 100]),
+    'branco': dict(top=[255, 255, 255], bot=[214, 217, 224], edge=[26, 27, 32], gloss=[255, 255, 255], glyph=[34, 36, 42],
+                   back=[255, 255, 255], track=[214, 218, 228], ringback=[255, 255, 255], dot=[26, 27, 32], band=[120, 122, 130],
+                   tip=[40, 42, 48], crease=[168, 170, 178]),
+}
+T = {}
+def set_theme(name):
+    global FILL_TOP, FILL_BOT, EDGE
+    T.clear(); T.update({k: np.array(v, np.float32) for k, v in THEMES[name].items()})
+    FILL_TOP, FILL_BOT, EDGE = T['top'], T['bot'], T['edge']
+set_theme('preto')
 CYAN = np.array([46, 226, 255], np.float32)
 VIOLET = np.array([140, 92, 255], np.float32)
 RED = np.array([226, 62, 86], np.float32)
@@ -60,9 +73,10 @@ class Layer:
         rgb = np.broadcast_to(rgb, self.rgb.shape)
         self.rgb = (rgb * a[..., None] + self.rgb * self.a[..., None] * (1 - a[..., None])) / np.maximum(out_a[..., None], 1e-6)
         self.a = out_a
-    def body(self, mask, edge_w=3.2, shadow=True, fill=None, edge=EDGE, gloss=True):
+    def body(self, mask, edge_w=3.2, shadow=True, fill=None, edge=None, gloss=True):
         """Black glossy body with a silver outline and a soft drop shadow."""
         cv = self.cv; m = arr(mask) > 0.5
+        if edge is None: edge = EDGE
         edge_w = max(edge_w, 2.3 * 100.0 / cv.px)   # keep the outline >= ~1.15 px when tiny
         r = max(1, int(edge_w * cv.k / 2))
         outer = nd.binary_dilation(m, iterations=r)
@@ -85,7 +99,7 @@ class Layer:
             rim = m & ~inner
             sh2 = nd.shift(m.astype(np.float32), (1.5 * cv.k, 1.5 * cv.k), order=0) < 0.5
             hl = (rim & sh2).astype(np.float32)
-            self.over(np.array([120, 122, 130], np.float32), nd.gaussian_filter(hl, 0.5 * cv.k) * 0.8)
+            self.over(T['gloss'], nd.gaussian_filter(hl, 0.5 * cv.k) * 0.8)
     def paint(self, mask, color, alpha=1.0, blur=0):
         a = arr(mask)
         if blur: a = nd.gaussian_filter(a, blur * self.cv.k)
@@ -116,15 +130,15 @@ def d_help(cv, L):
     f = ImageFont.truetype(FONT, int(40 * cv.k))
     ImageDraw.Draw(m).text((66 * cv.k, 92 * cv.k), '?', font=f, fill=255, anchor='ms')
     ma = arr(m) > 0.5
-    L.over(np.zeros(3, np.float32), nd.binary_dilation(ma, iterations=int(2.2 * cv.k)).astype(np.float32))
-    L.paint(m, [225, 228, 235])
+    L.over(T['back'], nd.binary_dilation(ma, iterations=int(2.2 * cv.k)).astype(np.float32))
+    L.paint(m, T['glyph'])
 
 def ring_arc(cv, L, cx, cy, r, w, phase):
     """Cyan->violet spinning arc with a soft glow."""
     base = cv.new(); cv.ring(base, cx, cy, r, w + 2.4)
-    L.paint(base, [0, 0, 0], 0.85)
+    L.paint(base, T['ringback'], 0.85)
     track = cv.new(); cv.ring(track, cx, cy, r, w)
-    L.paint(track, [40, 44, 60], 1)
+    L.paint(track, T['track'], 1)
     for i in range(10):
         a0 = phase + i * 24; seg = cv.new(); cv.ring(seg, cx, cy, r, w, a0, a0 + 26)
         t = i / 9
@@ -154,8 +168,8 @@ def d_cross(cv, L):
     for a, b in (((50, 12), (50, 36)), ((50, 64), (50, 88)), ((12, 50), (36, 50)), ((64, 50), (88, 50))):
         cv.line(m, [a, b], 4.5)
     L.body(m, edge_w=2.4, gloss=False)
-    dot = cv.new(); cv.ell(dot, 50, 50, 3.2); L.paint(dot, [245, 248, 255])
-    L.paint(dot, [200, 230, 255], 0.6, blur=2.5)
+    dot = cv.new(); cv.ell(dot, 50, 50, 3.2); L.paint(dot, T['dot'])
+    L.paint(dot, T['dot'], 0.4, blur=2.5)
 
 def d_ibeam(cv, L):
     m = cv.new()
@@ -168,13 +182,13 @@ def d_pen(cv, L):
     m = cv.new(); cv.poly(m, body)
     cv.poly(m, rot([(30, 44), (30, 58), (14, 51)], -45, (50, 50)))
     L.body(m, edge_w=3.0)
-    band = cv.new(); cv.poly(band, rot([(70, 44), (74, 44), (74, 58), (70, 58)], -45, (50, 50))); L.paint(band, [150, 152, 160], 0.9)
-    tip = cv.new(); cv.poly(tip, rot([(22, 47.5), (22, 54.5), (14, 51)], -45, (50, 50))); L.paint(tip, [215, 218, 225])
+    band = cv.new(); cv.poly(band, rot([(70, 44), (74, 44), (74, 58), (70, 58)], -45, (50, 50))); L.paint(band, T['band'], 0.9)
+    tip = cv.new(); cv.poly(tip, rot([(22, 47.5), (22, 54.5), (14, 51)], -45, (50, 50))); L.paint(tip, T['tip'])
 
 def d_no(cv, L):
     d_arrow(cv, L)
     m = cv.new(); cv.ell(m, 68, 72, 15)
-    L.over(np.zeros(3, np.float32), nd.binary_dilation(arr(m) > 0.5, iterations=int(1.6 * cv.k)).astype(np.float32))
+    L.over(T['back'], nd.binary_dilation(arr(m) > 0.5, iterations=int(1.6 * cv.k)).astype(np.float32))
     r = cv.new(); cv.ring(r, 68, 72, 12.5, 4.5); cv.line(r, [(59.5, 80.5), (76.5, 63.5)], 4.5)
     L.paint(r, RED); L.paint(r, RED, 0.4, blur=2)
 
@@ -191,7 +205,7 @@ def d_move(cv, L):
     m = cv.new()
     cv.poly(m, double_arrow(44, 15, 6, 12)); cv.poly(m, rot(double_arrow(44, 15, 6, 12), 90))
     L.body(m, edge_w=3.0)
-    dot = cv.new(); cv.ell(dot, 50, 50, 3); L.paint(dot, [210, 214, 222])
+    dot = cv.new(); cv.ell(dot, 50, 50, 3); L.paint(dot, T['glyph'])
 
 def d_up(cv, L):
     m = cv.new(); cv.poly(m, [(50, 5), (80, 40), (60, 40), (60, 94), (40, 94), (40, 40), (20, 40)]); L.body(m)
@@ -209,19 +223,19 @@ def d_hand(cv, L):
     # knuckle creases
     cr = cv.new()
     for x in (45.5, 56.5, 67.5): cv.line(cr, [(x, 48), (x, 60)], 1.4)
-    L.paint(cr, [90, 92, 100], 0.8)
+    L.paint(cr, T['crease'], 0.8)
 
 def d_pin(cv, L):
     m = cv.new(); cv.ell(m, 50, 34, 26); cv.poly(m, [(28, 46), (72, 46), (50, 95)])
     L.body(m)
-    hole = cv.new(); cv.ell(hole, 50, 34, 9); L.paint(hole, [215, 218, 225])
+    hole = cv.new(); cv.ell(hole, 50, 34, 9); L.paint(hole, T['glyph'])
 
 def d_person(cv, L):
     d_arrow(cv, L)
     p = cv.new(); cv.ell(p, 70, 60, 7.5); cv.rrect(p, 57, 70, 83, 92, 9)
     pa = arr(p) > 0.5
-    L.over(np.zeros(3, np.float32), nd.binary_dilation(pa, iterations=int(1.8 * cv.k)).astype(np.float32))
-    L.paint(p, [220, 224, 232])
+    L.over(T['back'], nd.binary_dilation(pa, iterations=int(1.8 * cv.k)).astype(np.float32))
+    L.paint(p, T['glyph'])
 
 # role -> (filename, draw fn, hotspot in design units, anchor ('tl' or 'c'), animated)
 ROLES = [

@@ -1,3 +1,4 @@
+import sys
 from cursors import *
 from PIL import Image, ImageDraw
 tiles = []
